@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pro-State – Kigezi Organics</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --forest: #1a4731;
+    --leaf: #2d6a4f;
+    --sage: #74c69d;
+    --mint: #d8f3dc;
+    --gold: #e9a82b;
+    --cream: #faf7f0;
+    --bark: #7b4f2e;
+    --text: #1c1c1c;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1rem 2.5rem;
+    background: rgba(250,247,240,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(45,106,79,0.12);
+  }
+  .nav-logo { font-family: 'Playfair Display', serif; font-size: 1.25rem; color: var(--forest); font-weight: 700; }
+  .nav-logo span { color: var(--gold); }
+  .nav-links { display: flex; gap: 2rem; list-style: none; }
+  .nav-links a { text-decoration: none; font-size: .88rem; font-weight: 500; color: var(--leaf); letter-spacing: .04em; transition: color .2s; }
+  .nav-links a:hover { color: var(--forest); }
+  .nav-cta {
+    background: var(--forest); color: #fff; border: none; padding: .6rem 1.4rem;
+    border-radius: 2rem; font-size: .88rem; font-weight: 500; cursor: pointer;
+    transition: background .2s, transform .15s;
+  }
+  .nav-cta:hover { background: var(--leaf); transform: translateY(-1px); }
+
+  /* HERO */
+  .hero {
+    min-height: 100vh;
+    display: grid; grid-template-columns: 1fr 1fr;
+    align-items: center;
+    padding: 7rem 2.5rem 4rem;
+    gap: 3rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; top: -10%; right: -5%;
+    width: 55vw; height: 55vw;
+    background: radial-gradient(circle, #d8f3dc 0%, transparent 70%);
+    border-radius: 50%;
+    z-index: 0;
+  }
+  .hero-text { position: relative; z-index: 1; }
+  .hero-eyebrow {
+    display: inline-block;
+    background: var(--mint); color: var(--forest);
+    font-size: .78rem; font-weight: 500; letter-spacing: .1em; text-transform: uppercase;
+    padding: .35rem .9rem; border-radius: 2rem; margin-bottom: 1.25rem;
+  }
+  .hero h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.8rem, 5vw, 4.5rem);
+    line-height: 1.08;
+    color: var(--forest);
+    margin-bottom: 1.25rem;
+  }
+  .hero h1 em { font-style: italic; color: var(--gold); }
+  .hero-sub {
+    font-size: 1.05rem; line-height: 1.7; color: #444;
+    max-width: 460px; margin-bottom: 2.25rem;
+  }
+  .hero-actions { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+  .btn-primary {
+    background: var(--forest); color: #fff;
+    padding: .85rem 2rem; border-radius: 3rem; border: none;
+    font-size: 1rem; font-weight: 500; cursor: pointer;
+    transition: background .2s, transform .15s, box-shadow .2s;
+    box-shadow: 0 4px 20px rgba(26,71,49,.25);
+  }
+  .btn-primary:hover { background: var(--leaf); transform: translateY(-2px); box-shadow: 0 8px 28px rgba(26,71,49,.3); }
+  .btn-ghost {
+    background: transparent; color: var(--forest);
+    border: 1.5px solid var(--leaf); padding: .85rem 2rem; border-radius: 3rem;
+    font-size: 1rem; font-weight: 500; cursor: pointer;
+    transition: background .2s;
+  }
+  .btn-ghost:hover { background: var(--mint); }
+  .trust-row { display: flex; gap: 1.5rem; margin-top: 2.5rem; flex-wrap: wrap; }
+  .trust-item { display: flex; align-items: center; gap: .45rem; font-size: .82rem; color: #555; }
+  .trust-icon { font-size: 1.1rem; }
+
+  /* Product visual */
+  .hero-visual { position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; }
+  .product-card {
+    background: #fff;
+    border-radius: 2.5rem;
+    padding: 2.5rem 2rem;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(26,71,49,.12);
+    width: 100%; max-width: 380px;
+    position: relative;
+  }
+  .badge {
+    position: absolute; top: -12px; right: 24px;
+    background: var(--gold); color: #fff;
+    font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    padding: .35rem .8rem; border-radius: 2rem;
+  }
+  .bottle-img-wrap {
+    width: 160px; height: 200px;
+    margin: 0 auto 1.5rem;
+    background: linear-gradient(135deg, var(--mint) 0%, #b7e4c7 100%);
+    border-radius: 1.5rem;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 5rem;
+    box-shadow: inset 0 -6px 20px rgba(0,0,0,.05);
+  }
+  .product-name { font-family: 'Playfair Display', serif; font-size: 1.6rem; color: var(--forest); margin-bottom: .3rem; }
+  .product-tagline { font-size: .85rem; color: #666; margin-bottom: 1.25rem; }
+  .stars { color: var(--gold); font-size: 1rem; letter-spacing: 2px; }
+  .review-count { font-size: .8rem; color: #888; margin-left: .4rem; }
+  .price-row { display: flex; align-items: baseline; gap: .5rem; justify-content: center; margin: 1rem 0; }
+  .price { font-family: 'Playfair Display', serif; font-size: 2rem; font-weight: 900; color: var(--forest); }
+  .price-unit { font-size: .85rem; color: #888; }
+  .pill-tags { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-bottom: 1.5rem; }
+  .pill {
+    background: var(--mint); color: var(--leaf);
+    font-size: .75rem; font-weight: 500;
+    padding: .3rem .75rem; border-radius: 2rem;
+  }
+  .add-cart {
+    width: 100%; padding: .9rem; border-radius: 2rem; border: none;
+    background: var(--forest); color: #fff; font-size: 1rem; font-weight: 500;
+    cursor: pointer; transition: background .2s, transform .15s;
+    margin-bottom: .75rem;
+  }
+  .add-cart:hover { background: var(--leaf); transform: translateY(-1px); }
+  .qty-row { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-bottom: 1rem; }
+  .qty-btn {
+    width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--leaf);
+    background: transparent; color: var(--leaf); font-size: 1.1rem; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s;
+  }
+  .qty-btn:hover { background: var(--mint); }
+  .qty-val { font-size: 1rem; font-weight: 500; min-width: 24px; text-align: center; }
+
+  /* INGREDIENTS */
+  .section { padding: 5rem 2.5rem; }
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+    color: var(--forest); margin-bottom: .6rem; text-align: center;
+  }
+  .section-sub { text-align: center; color: #666; max-width: 520px; margin: 0 auto 3rem; line-height: 1.7; }
+
+  .ingredients-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; max-width: 860px; margin: 0 auto; }
+  .ing-card {
+    background: #fff; border-radius: 1.5rem; padding: 2rem;
+    box-shadow: 0 4px 24px rgba(26,71,49,.07);
+    transition: transform .2s, box-shadow .2s;
+  }
+  .ing-card:hover { transform: translateY(-4px); box-shadow: 0 12px 36px rgba(26,71,49,.12); }
+  .ing-icon { font-size: 2.5rem; margin-bottom: .75rem; }
+  .ing-pct {
+    font-family: 'Playfair Display', serif; font-size: 2.2rem;
+    color: var(--gold); font-weight: 900; line-height: 1;
+  }
+  .ing-name { font-weight: 600; font-size: 1rem; color: var(--forest); margin: .25rem 0; }
+  .ing-local { font-size: .78rem; color: #888; margin-bottom: .75rem; font-style: italic; }
+  .ing-desc { font-size: .88rem; color: #555; line-height: 1.65; }
+
+  /* BENEFITS */
+  .benefits-bg { background: var(--forest); color: #fff; }
+  .benefits-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; max-width: 900px; margin: 0 auto; }
+  .benefit-item { text-align: center; padding: 1.5rem 1rem; }
+  .benefit-num {
+    font-family: 'Playfair Display', serif; font-size: 2.5rem;
+    color: var(--gold); font-weight: 900; line-height: 1; margin-bottom: .5rem;
+  }
+  .benefit-title { font-weight: 600; font-size: 1rem; margin-bottom: .4rem; }
+  .benefit-desc { font-size: .85rem; color: rgba(255,255,255,.7); line-height: 1.6; }
+  .benefits-bg .section-title { color: #fff; }
+  .benefits-bg .section-sub { color: rgba(255,255,255,.7); }
+
+  /* HOW TO USE */
+  .steps { display: flex; gap: 1.5rem; max-width: 860px; margin: 0 auto; flex-wrap: wrap; justify-content: center; }
+  .step-card {
+    flex: 1; min-width: 200px; max-width: 240px;
+    background: #fff; border-radius: 1.5rem; padding: 1.75rem 1.25rem; text-align: center;
+    box-shadow: 0 4px 24px rgba(26,71,49,.07);
+  }
+  .step-num {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--mint); color: var(--forest);
+    font-weight: 700; font-size: 1rem;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto .75rem;
+  }
+  .step-title { font-weight: 600; color: var(--forest); margin-bottom: .4rem; }
+  .step-desc { font-size: .85rem; color: #666; line-height: 1.6; }
+
+  /* ABOUT */
+  .about-wrap {
+    max-width: 900px; margin: 0 auto;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center;
+  }
+  .about-badge-row { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1.5rem; }
+  .about-badge {
+    display: flex; align-items: center; gap: .4rem;
+    background: var(--mint); color: var(--leaf);
+    font-size: .8rem; font-weight: 500; padding: .45rem .9rem; border-radius: 2rem;
+  }
+  .about-visual {
+    background: linear-gradient(135deg, var(--mint) 0%, #b7e4c7 100%);
+    border-radius: 2rem; height: 320px;
+    display: flex; align-items: center; justify-content: center; font-size: 7rem;
+  }
+
+  /* REVIEWS */
+  .reviews-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.5rem; max-width: 960px; margin: 0 auto; }
+  .review-card {
+    background: #fff; border-radius: 1.5rem; padding: 1.5rem;
+    box-shadow: 0 4px 24px rgba(26,71,49,.07);
+  }
+  .review-stars { color: var(--gold); font-size: .9rem; margin-bottom: .6rem; }
+  .review-text { font-size: .9rem; color: #444; line-height: 1.65; margin-bottom: 1rem; font-style: italic; }
+  .reviewer { display: flex; align-items: center; gap: .6rem; }
+  .reviewer-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--mint); color: var(--forest);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: .85rem;
+  }
+  .reviewer-name { font-weight: 600; font-size: .88rem; }
+  .reviewer-loc { font-size: .78rem; color: #999; }
+
+  /* ORDER / CTA */
+  .order-section {
+    background: linear-gradient(135deg, var(--forest) 0%, #2d6a4f 100%);
+    color: #fff; text-align: center; padding: 5rem 2.5rem;
+  }
+  .order-section .section-title { color: #fff; }
+  .order-card {
+    background: rgba(255,255,255,.1); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 2rem; padding: 2.5rem 2rem; max-width: 420px; margin: 2rem auto 0;
+  }
+  .order-price { font-family: 'Playfair Display', serif; font-size: 3rem; font-weight: 900; color: var(--gold); }
+  .order-desc { font-size: .9rem; color: rgba(255,255,255,.8); margin: .5rem 0 1.5rem; }
+  .order-features { list-style: none; text-align: left; margin-bottom: 1.75rem; }
+  .order-features li { font-size: .88rem; color: rgba(255,255,255,.85); padding: .3rem 0; display: flex; gap: .5rem; }
+  .order-features li::before { content: '✓'; color: var(--sage); font-weight: 700; }
+  .btn-order {
+    width: 100%; padding: 1rem; border-radius: 3rem; border: none;
+    background: var(--gold); color: #fff; font-size: 1.05rem; font-weight: 600;
+    cursor: pointer; transition: filter .2s, transform .15s;
+    box-shadow: 0 6px 24px rgba(233,168,43,.35);
+  }
+  .btn-order:hover { filter: brightness(1.1); transform: translateY(-2px); }
+  .delivery-note { font-size: .8rem; color: rgba(255,255,255,.55); margin-top: 1rem; }
+
+  /* FOOTER */
+  footer {
+    background: var(--forest); color: rgba(255,255,255,.65);
+    text-align: center; padding: 2rem;
+    font-size: .82rem; border-top: 1px solid rgba(255,255,255,.08);
+  }
+  footer strong { color: #fff; }
+
+  /* CART TOAST */
+  .toast {
+    position: fixed; bottom: 2rem; right: 2rem; z-index: 999;
+    background: var(--forest); color: #fff;
+    padding: .9rem 1.5rem; border-radius: 1rem;
+    font-size: .9rem; font-weight: 500;
+    box-shadow: 0 8px 30px rgba(0,0,0,.2);
+    transform: translateY(100px); opacity: 0;
+    transition: transform .3s, opacity .3s;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  @media (max-width: 768px) {
+    .hero { grid-template-columns: 1fr; padding-top: 6rem; }
+    .hero-visual { order: -1; }
+    .ingredients-grid { grid-template-columns: 1fr; }
+    .benefits-grid { grid-template-columns: 1fr; }
+    .reviews-grid { grid-template-columns: 1fr; }
+    .about-wrap { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">Kigezi <span>Organics</span></div>
+  <ul class="nav-links">
+    <li><a href="#product">Product</a></li>
+    <li><a href="#ingredients">Ingredients</a></li>
+    <li><a href="#benefits">Benefits</a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#order">Order</a></li>
+  </ul>
+  <button class="nav-cta" onclick="scrollToOrder()">Buy Now</button>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="product">
+  <div class="hero-text">
+    <span class="hero-eyebrow">🌿 100% Organic · Made in Uganda</span>
+    <h1>Prostate health,<br><em>naturally</em> supported.</h1>
+    <p class="hero-sub">Pro-State by Kigezi Organics combines ethically harvested Prunus africana bark with soursop leaf — pure whole-plant power for men's urinary and prostate wellness.</p>
+    <div class="hero-actions">
+      <button class="btn-primary" onclick="scrollToOrder()">Order Now — UGX 45,000</button>
+      <button class="btn-ghost" onclick="document.getElementById('ingredients').scrollIntoView({behavior:'smooth'})">Learn More</button>
+    </div>
+    <div class="trust-row">
+      <span class="trust-item"><span class="trust-icon">🌱</span> Whole plant powder</span>
+      <span class="trust-item"><span class="trust-icon">🔬</span> No chemical extracts</span>
+      <span class="trust-item"><span class="trust-icon">🇺🇬</span> Grown in Uganda</span>
+    </div>
+  </div>
+
+  <div class="hero-visual">
+    <div class="product-card">
+      <div class="badge">Bestseller</div>
+      <div class="bottle-img-wrap">🌿</div>
+      <div class="product-name">Pro-State</div>
+      <div class="product-tagline">Natural Supplement for Men's Wellness</div>
+      <div>
+        <span class="stars">★★★★★</span>
+        <span class="review-count">(42 reviews)</span>
+      </div>
+      <div class="price-row">
+        <span class="price">UGX 45,000</span>
+        <span class="price-unit">/ 100 capsules</span>
+      </div>
+      <div class="pill-tags">
+        <span class="pill">500mg each</span>
+        <span class="pill">80% Prunus africana</span>
+        <span class="pill">20% Soursop</span>
+      </div>
+      <div class="qty-row">
+        <button class="qty-btn" onclick="changeQty(-1)">−</button>
+        <span class="qty-val" id="qty">1</span>
+        <button class="qty-btn" onclick="changeQty(1)">+</button>
+      </div>
+      <button class="add-cart" onclick="addToCart()">🛒 Add to Cart</button>
+    </div>
+  </div>
+</section>
+
+<!-- INGREDIENTS -->
+<section class="section" id="ingredients">
+  <h2 class="section-title">Two Botanicals. One Purpose.</h2>
+  <p class="section-sub">Every capsule blends the bark of the African cherry tree with soursop leaf — both grown and processed in Uganda's fertile highlands.</p>
+  <div class="ingredients-grid">
+    <div class="ing-card">
+      <div class="ing-icon">🌳</div>
+      <div class="ing-pct">80%</div>
+      <div class="ing-name">Prunus africana</div>
+      <div class="ing-local">Entasesa (Luganda) · Ekitofen (Runyakitara)</div>
+      <div class="ing-desc">Bark from this native African tree has been used for generations to ease urinary flow, reduce night-time bathroom trips, and support healthy prostate size naturally.</div>
+    </div>
+    <div class="ing-card">
+      <div class="ing-icon">🍃</div>
+      <div class="ing-pct">20%</div>
+      <div class="ing-name">Annona muricata</div>
+      <div class="ing-local">Soursop · Graviola leaf</div>
+      <div class="ing-desc">Soursop leaves bring powerful antioxidants and anti-inflammatory compounds that complement Prunus africana — protecting prostate cells and supporting bladder comfort long-term.</div>
+    </div>
+  </div>
+</section>
+
+<!-- BENEFITS -->
+<section class="section benefits-bg" id="benefits">
+  <h2 class="section-title">Why Men Choose Pro-State</h2>
+  <p class="section-sub">A triple-action natural formula designed around the most common prostate concerns for men over 40.</p>
+  <div class="benefits-grid">
+    <div class="benefit-item">
+      <div class="benefit-num">01</div>
+      <div class="benefit-title">Steady Urinary Flow</div>
+      <div class="benefit-desc">Prunus africana helps relax the urinary tract for a stronger, more consistent flow throughout the day.</div>
+    </div>
+    <div class="benefit-item">
+      <div class="benefit-num">02</div>
+      <div class="benefit-title">Fewer Night-time Trips</div>
+      <div class="benefit-desc">Regular use helps reduce nocturia — those disruptive trips to the bathroom that interrupt your sleep.</div>
+    </div>
+    <div class="benefit-item">
+      <div class="benefit-num">03</div>
+      <div class="benefit-title">Long-term Cell Protection</div>
+      <div class="benefit-desc">Soursop antioxidants guard prostate cells against oxidative stress, supporting lasting wellness as you age.</div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW TO USE -->
+<section class="section">
+  <h2 class="section-title">Simple Daily Routine</h2>
+  <p class="section-sub">Pro-State fits easily into your morning or evening wellness routine.</p>
+  <div class="steps">
+    <div class="step-card">
+      <div class="step-num">1</div>
+      <div class="step-title">Take 2 Capsules</div>
+      <div class="step-desc">Each dose is 2 capsules (1,000 mg of pure plant powder).</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">2</div>
+      <div class="step-title">With Water</div>
+      <div class="step-desc">Best taken with a full glass of water in the morning or evening.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">3</div>
+      <div class="step-title">Stay Consistent</div>
+      <div class="step-desc">Use daily for 4–8 weeks for noticeable, lasting results.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">4</div>
+      <div class="step-title">One Bottle = 50 Days</div>
+      <div class="step-desc">100 capsules per bottle — enough for a full, uninterrupted course.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section class="section" id="about">
+  <div class="about-wrap">
+    <div>
+      <span class="hero-eyebrow">🌍 About Kigezi Organics</span>
+      <h2 style="font-family:'Playfair Display',serif;font-size:2rem;color:var(--forest);margin:1rem 0 .75rem;line-height:1.2;">"We do it for<br>men's health."</h2>
+      <p style="color:#555;line-height:1.75;font-size:.95rem;">Kigezi Organics is a Ugandan company committed to 100% organic men's wellness. We personally grow, ethically debark, and carefully dry our own Prunus africana, while hand-selecting only the healthiest soursop leaves — giving us full control from field to capsule.</p>
+      <p style="color:#555;line-height:1.75;font-size:.95rem;margin-top:.75rem;">Unlike supplements that rely on chemical extractions, Pro-State uses only pure, whole plant powder — so you get the complete natural synergy of the botanicals without shortcuts.</p>
+      <div class="about-badge-row">
+        <span class="about-badge">✓ Field to capsule</span>
+        <span class="about-badge">✓ Ethically harvested</span>
+        <span class="about-badge">✓ Sustainably sourced</span>
+        <span class="about-badge">✓ No extracts or additives</span>
+      </div>
+    </div>
+    <div class="about-visual">🌿</div>
+  </div>
+</section>
+
+<!-- REVIEWS -->
+<section class="section" style="background:#f5f0e8;">
+  <h2 class="section-title">What Our Customers Say</h2>
+  <p class="section-sub">Real results from men across East Africa.</p>
+  <div class="reviews-grid">
+    <div class="review-card">
+      <div class="review-stars">★★★★★</div>
+      <div class="review-text">"After two weeks I noticed a real difference in my urinary flow. No more waking up three times at night. This is genuinely good."</div>
+      <div class="reviewer">
+        <div class="reviewer-avatar">JM</div>
+        <div>
+          <div class="reviewer-name">James M.</div>
+          <div class="reviewer-loc">Kampala, Uganda</div>
+        </div>
+      </div>
+    </div>
+    <div class="review-card">
+      <div class="review-stars">★★★★★</div>
+      <div class="review-text">"I was skeptical about herbal supplements but my doctor mentioned Prunus africana. Finding it locally made was a bonus. Very happy."</div>
+      <div class="reviewer">
+        <div class="reviewer-avatar">RO</div>
+        <div>
+          <div class="reviewer-name">Robert O.</div>
+          <div class="reviewer-loc">Nairobi, Kenya</div>
+        </div>
+      </div>
+    </div>
+    <div class="review-card">
+      <div class="review-stars">★★★★☆</div>
+      <div class="review-text">"Clean ingredients, no fillers. I appreciate that it's whole plant powder and not some extract. Been using it for two months now."</div>
+      <div class="reviewer">
+        <div class="reviewer-avatar">DK</div>
+        <div>
+          <div class="reviewer-name">David K.</div>
+          <div class="reviewer-loc">Entebbe, Uganda</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ORDER CTA -->
+<section class="order-section" id="order">
+  <h2 class="section-title">Start Your Wellness Journey</h2>
+  <p style="color:rgba(255,255,255,.75);max-width:460px;margin:.5rem auto 0;line-height:1.7;">Order Pro-State today. Delivered across Uganda. Available for regional shipping to Kenya, Tanzania, and Rwanda.</p>
+  <div class="order-card">
+    <div class="order-price">UGX 45,000</div>
+    <div class="order-desc">100 capsules · 50-day supply</div>
+    <ul class="order-features">
+      <li>500mg per capsule — pure plant powder</li>
+      <li>80% Prunus africana + 20% Soursop</li>
+      <li>Grown & processed in Uganda</li>
+      <li>No extracts, no additives, 100% organic</li>
+      <li>Free delivery within Kampala</li>
+    </ul>
+    <button class="btn-order" onclick="placeOrder()">Place Your Order →</button>
+    <div class="delivery-note">📦 Delivery within 2–3 business days · Secure checkout</div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <strong>Kigezi Organics</strong> · "We do it for men's health." · Kampala, Uganda<br>
+  <span style="font-size:.78rem;margin-top:.4rem;display:block;">Pro-State is a natural dietary supplement. These statements have not been evaluated by a medical authority. Not intended to diagnose, treat, cure, or prevent any disease. Consult your doctor before use.</span>
+</footer>
+
+<div class="toast" id="toast">✅ Added to cart!</div>
+
+<script>
+  let qty = 1;
+  function changeQty(delta) {
+    qty = Math.max(1, qty + delta);
+    document.getElementById('qty').textContent = qty;
+  }
+  function addToCart() {
+    const toast = document.getElementById('toast');
+    toast.textContent = `✅ ${qty} bottle${qty>1?'s':''} added to cart!`;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3000);
+  }
+  function scrollToOrder() {
+    document.getElementById('order').scrollIntoView({ behavior: 'smooth' });
+  }
+  function placeOrder() {
+    const toast = document.getElementById('toast');
+    toast.textContent = '📞 We\'ll contact you to confirm your order!';
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 4000);
+  }
+</script>
+</body>
+</html>

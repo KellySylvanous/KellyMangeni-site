@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SmartStore</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+  body { font-family: 'Inter', sans-serif; background:#F6F7F9; }
+  .font-display { font-family: 'Space Grotesk', sans-serif; }
+  .font-mono { font-family: 'IBM Plex Mono', monospace; }
+  .price-tag { position:relative; display:inline-flex; align-items:center; border:1px dashed #14213D66; background:#fff; color:#14213D; font-family:'IBM Plex Mono',monospace; }
+  .price-tag::before { content:''; position:absolute; left:-5px; top:50%; transform:translateY(-50%); width:7px; height:7px; border-radius:9999px; background:#F6F7F9; border:1px solid #14213D66; }
+  .price-tag.lg::before { width:10px; height:10px; left:-6px; }
+  .grid-bg { background-image:linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px); background-size:40px 40px; }
+  .clip-thumb { overflow:hidden; }
+  ::-webkit-scrollbar { height:6px; width:6px; }
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<div id="app" class="min-h-screen flex flex-col"></div>
+
+<script>
+/* ------------------------------- data & helpers ------------------------------- */
+const CATEGORIES = [
+  { id: "laptops", label: "Laptops", icon: "laptop", blurb: "Business-ready machines, inspected & reset" },
+  { id: "powertools", label: "Power Tools", icon: "wrench", blurb: "Cordless & corded, contractor grade" },
+  { id: "windows", label: "Windows", icon: "rectangle-horizontal", blurb: "Aluminium, uPVC & timber frames" },
+];
+const CAT_META = {
+  laptops: { icon: "laptop", tint: "#0EA5A0" },
+  powertools: { icon: "wrench", tint: "#F2994A" },
+  windows: { icon: "rectangle-horizontal", tint: "#6B8CFF" },
+};
+const STOCK_LABEL = { in: "In Stock", low: "Low Stock", out: "Out of Stock" };
+const STOCK_COLOR = { in: "#0EA5A0", low: "#F2994A", out: "#D64550" };
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+const KES = (n) => `KSh ${Number(n).toLocaleString("en-KE")}`;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function defaultProducts() {
+  return [
+    { id: uid(), sku: "LAP-EB-X360", name: "HP EliteBook x360", category: "laptops", price: 118000, stock: "in", stockCount: 6, image: null, desc: "Convertible business laptop, Intel Core i5, 16GB RAM, 512GB SSD. Refurbished and tested." },
+    { id: uid(), sku: "LAP-OB-514", name: "HP OmniBook 5 Flip 14", category: "laptops", price: 96500, stock: "low", stockCount: 2, image: null, desc: "14-inch flip laptop, boxed, sealed accessories, 1-year local warranty." },
+    { id: uid(), sku: "LAP-EB-PRO", name: "HP EliteBook (Pro Series)", category: "laptops", price: 89000, stock: "in", stockCount: 9, image: null, desc: "Lightweight aluminium chassis, fingerprint reader, fast charge." },
+    { id: uid(), sku: "PT-RID-HAMR", name: "RIDGID Hyper Octane Hammer Drill", category: "powertools", price: 24500, stock: "in", stockCount: 4, image: null, desc: "18V brushless hammer drill with Bluetooth tracking, battery included." },
+    { id: uid(), sku: "PT-MAK-CSAW", name: "Makita Rear Handle Circular Saw", category: "powertools", price: 31000, stock: "low", stockCount: 1, image: null, desc: "36V (18Vx2) brushless, tip-embedded blade for knot & nail cutting." },
+    { id: uid(), sku: "PT-BSH-DRIL", name: "Bosch GSB 14.4-2 Professional", category: "powertools", price: 12800, stock: "out", stockCount: 0, image: null, desc: "14.4V combi drill, auto-lock chuck, includes charger and case." },
+    { id: uid(), sku: "WIN-ALU-TILT", name: "Aluminium Tilt & Turn Window", category: "windows", price: 18500, stock: "in", stockCount: 12, image: null, desc: "Powder-coated aluminium frame, double glazed, custom sizes on request." },
+    { id: uid(), sku: "WIN-UPVC-CAS", name: "uPVC Casement Window (White)", category: "windows", price: 22000, stock: "in", stockCount: 7, image: null, desc: "Energy efficient uPVC frame, mosquito mesh included." },
+    { id: uid(), sku: "WIN-TMB-FRM", name: "Timber Frame Double Window", category: "windows", price: 27500, stock: "low", stockCount: 3, image: null, desc: "Solid mahogany-finish timber frame with black steel handles." },
+  ];
+}
+
+/* ---------------------------------- storage ---------------------------------- */
+async function loadState(key, fallback) {
+  try {
+    const res = await window.storage.get(key, false);
+    if (res && res.value) return JSON.parse(res.value);
+    return fallback;
+  } catch { return fallback; }
+}
+async function saveState(key, value) {
+  try { await window.storage.set(key, JSON.stringify(value), false); } catch {}
+}
+
+/* ------------------------------------ state ----------------------------------- */
+const state = {
+  products: defaultProducts(),
+  orders: [],
+  page: "home",
+  category: "all",
+  selectedId: null,
+  cart: [],
+  query: "",
+  lastOrder: null,
+  editing: {},
+  showAdd: false,
+  addForm: { name: "", sku: "", category: "laptops", price: "", stockCount: "", desc: "", image: null },
+};
+
+/* ----------------------------------- pieces ----------------------------------- */
+function iconSvg(name, opts = {}) {
+  const { size = 18, color = "currentColor", strokeWidth = 1.8, cls = "" } = opts;
+  return `<i data-lucide="${name}" style="width:${size}px;height:${size}px;color:${color};" stroke-width="${strokeWidth}" class="${cls}"></i>`;
+}
+
+function stockBadge(status) {
+  return `<span class="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-full" style="background:${STOCK_COLOR[status]}1A;color:${STOCK_COLOR[status]}">
+    <span class="w-1.5 h-1.5 rounded-full" style="background:${STOCK_COLOR[status]}"></span>${STOCK_LABEL[status]}
+  </span>`;
+}
+
+function priceTag(amount, size = "md") {
+  const big = size === "lg";
+  return `<div class="price-tag ${big ? "lg text-2xl px-4 py-1.5" : "text-sm px-2.5 py-1"}">${KES(amount)}</div>`;
+}
+
+function productThumb(p, cls = "") {
+  if (p.image) return `<img src="${p.image}" alt="${esc(p.name)}" class="object-cover ${cls}" />`;
+  const meta = CAT_META[p.category] || CAT_META.laptops;
+  return `<div class="flex items-center justify-center ${cls}" style="background:linear-gradient(135deg, ${meta.tint}22, ${meta.tint}0D)">
+    ${iconSvg(meta.icon, { size: 42, color: meta.tint, strokeWidth: 1.4 })}
+  </div>`;
+}
+
+/* ------------------------------------ header ----------------------------------- */
+function renderHeader() {
+  const cartCount = state.cart.reduce((s, c) => s + c.qty, 0);
+  const navBtn = (label, page, cat, iconName) => `
+    <button data-nav="${page}" ${cat ? `data-cat="${cat}"` : ""} class="px-3 py-1.5 rounded-sm transition-colors text-sm ${state.page === page ? "text-white" : "text-white/60 hover:text-white"}">
+      ${iconName ? iconSvg(iconName, { size: 14, cls: "inline mr-1.5 -mt-0.5" }) : ""}${label}
+    </button>`;
+
+  return `
+  <header class="sticky top-0 z-30 border-b" style="background:#14213D;border-color:#ffffff14">
+    <div class="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
+      <button data-nav="home" class="flex items-center gap-2 shrink-0">
+        <div class="w-8 h-8 rounded-sm flex items-center justify-center" style="background:#0EA5A0">
+          ${iconSvg("layout-grid", { size: 17, color: "#14213D", strokeWidth: 2.4 })}
+        </div>
+        <span class="text-white font-semibold tracking-tight text-lg font-display">SmartStore</span>
+      </button>
+      <div class="hidden md:flex items-center gap-1">
+        ${navBtn("Home", "home")}
+        ${CATEGORIES.map((c) => navBtn(c.label, "category", c.id)).join("")}
+        ${navBtn("Admin", "admin", null, "shield-check")}
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="hidden sm:flex items-center gap-1.5 bg-white/10 rounded-sm px-2.5 py-1.5">
+          ${iconSvg("search", { size: 14, color: "#ffffff99" })}
+          <input id="search-input" value="${esc(state.query)}" placeholder="Search products" class="bg-transparent outline-none text-sm text-white placeholder-white/40 w-36" />
+        </div>
+        <button data-nav="cart" class="relative text-white/90 hover:text-white">
+          ${iconSvg("shopping-cart", { size: 20 })}
+          ${cartCount > 0 ? `<span class="absolute -top-2 -right-2 text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center" style="background:#F2994A;color:#14213D">${cartCount}</span>` : ""}
+        </button>
+        <button id="mobile-menu-btn" class="md:hidden text-white">${iconSvg("menu", { size: 20 })}</button>
+      </div>
+    </div>
+    <div id="mobile-menu" class="hidden md:hidden flex-col border-t px-5 py-2 gap-1" style="border-color:#ffffff14">
+      ${navBtn("Home", "home")}
+      ${CATEGORIES.map((c) => navBtn(c.label, "category", c.id)).join("")}
+      ${navBtn("Admin", "admin")}
+    </div>
+  </header>`;
+}
+
+/* ------------------------------------- home ------------------------------------ */
+function renderHero() {
+  return `
+  <section class="relative overflow-hidden" style="background:#14213D">
+    <div class="absolute inset-0 opacity-[0.06] grid-bg"></div>
+    <div class="max-w-6xl mx-auto px-5 pt-16 pb-24 relative">
+      <div class="inline-flex items-center gap-2 text-xs font-mono px-2.5 py-1 border border-white/20 text-white/70 mb-6">
+        <span class="w-1.5 h-1.5 rounded-full" style="background:#0EA5A0"></span>
+        NAIROBI &middot; ORDERS DISPATCHED DAILY
+      </div>
+      <h1 class="text-white text-4xl sm:text-5xl font-semibold leading-[1.05] max-w-2xl font-display">
+        Laptops, power tools &amp; windows &mdash; ordered online, delivered to site.
+      </h1>
+      <p class="text-white/60 mt-4 max-w-lg text-[15px]">
+        Every listing shows real stock counts, and every order goes straight to our dispatch desk. No guesswork, no placeholder prices.
+      </p>
+      <button data-nav="category" data-cat="laptops" class="mt-8 inline-flex items-center gap-2 px-5 py-3 text-sm font-medium" style="background:#0EA5A0;color:#0A2C2A">
+        Browse the catalogue &rarr;
+      </button>
+    </div>
+    <div class="max-w-6xl mx-auto px-5 relative -mb-16 hidden sm:grid grid-cols-3 gap-4">
+      ${CATEGORIES.map((c) => `
+        <button data-nav="category" data-cat="${c.id}" class="text-left bg-white p-5 shadow-lg hover:-translate-y-1 transition-transform">
+          ${iconSvg(c.icon, { size: 22, color: "#14213D", strokeWidth: 1.6 })}
+          <div class="mt-3 font-semibold text-[#14213D] font-display">${c.label}</div>
+          <div class="text-xs text-[#4A5568] mt-1">${c.blurb}</div>
+        </button>`).join("")}
+    </div>
+  </section>`;
+}
+
+function renderCategoryTilesMobile() {
+  return `
+  <div class="sm:hidden grid grid-cols-1 gap-3 px-5 pt-6">
+    ${CATEGORIES.map((c) => `
+      <button data-nav="category" data-cat="${c.id}" class="text-left bg-white p-4 border flex items-center gap-3" style="border-color:#14213D22">
+        ${iconSvg(c.icon, { size: 20, color: "#14213D" })}
+        <div>
+          <div class="font-semibold text-[#14213D] text-sm">${c.label}</div>
+          <div class="text-xs text-[#4A5568]">${c.blurb}</div>
+        </div>
+      </button>`).join("")}
+  </div>`;
+}
+
+function productCard(p) {
+  return `
+  <div class="bg-white border flex flex-col" style="border-color:#14213D1A">
+    <button data-open="${p.id}" class="block">${productThumb(p, "w-full h-40")}</button>
+    <div class="p-4 flex flex-col gap-2 flex-1">
+      <div class="text-[11px] font-mono text-[#4A5568]">${esc(p.sku)}</div>
+      <button data-open="${p.id}" class="text-left font-medium text-[#14213D] text-[15px] leading-snug font-display">${esc(p.name)}</button>
+      ${stockBadge(p.stock)}
+      <div class="mt-auto pt-2 flex items-center justify-between gap-2">
+        ${priceTag(p.price)}
+        <button data-add="${p.id}" ${p.stock === "out" ? "disabled" : ""} class="text-xs font-medium px-3 py-2 disabled:opacity-30 disabled:cursor-not-allowed" style="background:#14213D;color:white">Add</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function filteredProducts(list) {
+  return list.filter((p) => {
+    const matchesCat = state.category === "all" ? true : p.category === state.category;
+    const q = state.query.toLowerCase();
+    const matchesQuery = !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
+    return matchesCat && matchesQuery;
+  });
+}
+
+function renderCategoryPage(list, showFilters = true) {
+  const filtered = filteredProducts(list);
+  return `
+  <div class="max-w-6xl mx-auto px-5 py-8">
+    ${showFilters ? `
+    <div class="flex flex-wrap items-center gap-2 mb-6">
+      <button data-catfilter="all" class="text-xs font-medium px-3 py-1.5 border ${state.category === "all" ? "text-white" : "text-[#14213D]"}" style="background:${state.category === "all" ? "#14213D" : "white"};border-color:#14213D33">All</button>
+      ${CATEGORIES.map((c) => `<button data-catfilter="${c.id}" class="text-xs font-medium px-3 py-1.5 border ${state.category === c.id ? "text-white" : "text-[#14213D]"}" style="background:${state.category === c.id ? "#14213D" : "white"};border-color:#14213D33">${c.label}</button>`).join("")}
+    </div>` : ""}
+    ${filtered.length === 0
+      ? `<div class="text-center py-20 text-[#4A5568] text-sm">No products match. Try a different category or search term.</div>`
+      : `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">${filtered.map(productCard).join("")}</div>`}
+  </div>`;
+}
+
+/* ---------------------------------- product page --------------------------------- */
+function renderProductPage() {
+  const p = state.products.find((x) => x.id === state.selectedId);
+  if (!p) return `<div class="max-w-3xl mx-auto px-5 py-20 text-center text-sm text-[#4A5568]">Product not found.</div>`;
+  const qty = state.pdpQty || 1;
+  return `
+  <div class="max-w-5xl mx-auto px-5 py-8">
+    <button data-nav="category" class="flex items-center gap-1.5 text-sm text-[#4A5568] mb-6 hover:text-[#14213D]">${iconSvg("chevron-left", { size: 16 })} Back to catalogue</button>
+    <div class="grid sm:grid-cols-2 gap-10">
+      ${productThumb(p, "w-full h-80 border")}
+      <div>
+        <div class="text-xs font-mono text-[#4A5568]">${esc(p.sku)}</div>
+        <h1 class="text-2xl font-semibold text-[#14213D] mt-1 font-display">${esc(p.name)}</h1>
+        <div class="mt-3">${stockBadge(p.stock)}</div>
+        <p class="text-sm text-[#4A5568] mt-4 leading-relaxed">${esc(p.desc)}</p>
+        <div class="mt-6">${priceTag(p.price, "lg")}</div>
+        <div class="mt-6 flex items-center gap-4">
+          <div class="flex items-center border" style="border-color:#14213D33">
+            <button id="pdp-minus" class="px-3 py-2">${iconSvg("minus", { size: 14 })}</button>
+            <span class="px-4 font-mono text-sm">${qty}</span>
+            <button id="pdp-plus" class="px-3 py-2">${iconSvg("plus", { size: 14 })}</button>
+          </div>
+          <button data-add="${p.id}" data-qty="${qty}" ${p.stock === "out" ? "disabled" : ""} class="px-6 py-2.5 text-sm font-medium disabled:opacity-30 disabled:cursor-not-allowed" style="background:#14213D;color:white">
+            ${p.stock === "out" ? "Out of stock" : "Add to cart"}
+          </button>
+        </div>
+        ${p.stockCount > 0 && p.stockCount <= 3 ? `<div class="text-xs mt-3" style="color:${STOCK_COLOR.low}">Only ${p.stockCount} left</div>` : ""}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ------------------------------------- cart ------------------------------------ */
+function cartItems() {
+  return state.cart.map((c) => ({ ...c, product: state.products.find((p) => p.id === c.id) })).filter((c) => c.product);
+}
+
+function renderCartPage() {
+  const items = cartItems();
+  if (items.length === 0) {
+    return `
+    <div class="max-w-3xl mx-auto px-5 py-20 text-center">
+      ${iconSvg("shopping-cart", { size: 32, color: "#4A5568", cls: "mx-auto" })}
+      <p class="text-[#4A5568] mt-4 text-sm">Your cart is empty.</p>
+      <button data-nav="category" class="mt-5 text-sm font-medium px-5 py-2.5" style="background:#14213D;color:white">Browse products</button>
+    </div>`;
+  }
+  const subtotal = items.reduce((s, i) => s + i.product.price * i.qty, 0);
+  return `
+  <div class="max-w-3xl mx-auto px-5 py-10">
+    <h1 class="text-xl font-semibold text-[#14213D] mb-6 font-display">Your cart</h1>
+    <div class="flex flex-col gap-3">
+      ${items.map((i) => `
+        <div class="flex items-center gap-4 bg-white border p-3" style="border-color:#14213D1A">
+          ${productThumb(i.product, "w-16 h-16 shrink-0")}
+          <div class="flex-1 min-w-0">
+            <div class="text-sm font-medium text-[#14213D] truncate">${esc(i.product.name)}</div>
+            <div class="text-xs font-mono text-[#4A5568] mt-0.5">${KES(i.product.price)}</div>
+          </div>
+          <div class="flex items-center border" style="border-color:#14213D33">
+            <button data-qty-minus="${i.id}" class="px-2 py-1.5">${iconSvg("minus", { size: 12 })}</button>
+            <span class="px-3 font-mono text-xs">${i.qty}</span>
+            <button data-qty-plus="${i.id}" class="px-2 py-1.5">${iconSvg("plus", { size: 12 })}</button>
+          </div>
+          <div class="text-sm font-mono w-24 text-right">${KES(i.product.price * i.qty)}</div>
+          <button data-remove="${i.id}" style="color:#D64550">${iconSvg("trash-2", { size: 16 })}</button>
+        </div>`).join("")}
+    </div>
+    <div class="flex justify-end mt-6">
+      <div class="w-full sm:w-72">
+        <div class="flex justify-between text-sm text-[#4A5568] mb-2"><span>Subtotal</span><span class="font-mono">${KES(subtotal)}</span></div>
+        <button data-nav="checkout" class="w-full mt-2 text-sm font-medium px-5 py-3" style="background:#14213D;color:white">Proceed to checkout</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ----------------------------------- checkout ----------------------------------- */
+function renderCheckoutPage() {
+  const items = cartItems();
+  if (items.length === 0) {
+    return `<div class="max-w-3xl mx-auto px-5 py-20 text-center text-sm text-[#4A5568]">Your cart is empty. <button data-nav="category" class="underline">Go shopping</button></div>`;
+  }
+  const subtotal = items.reduce((s, i) => s + i.product.price * i.qty, 0);
+  const f = state.checkoutForm || { name: "", phone: "", location: "" };
+  return `
+  <div class="max-w-4xl mx-auto px-5 py-10 grid sm:grid-cols-5 gap-10">
+    <form id="checkout-form" class="sm:col-span-3 flex flex-col gap-4">
+      <h1 class="text-xl font-semibold text-[#14213D] font-display">Checkout</h1>
+      <label class="text-xs font-medium text-[#4A5568] flex flex-col gap-1.5">Full name
+        <div class="flex items-center border px-3 py-2.5" style="border-color:#14213D33">
+          ${iconSvg("user", { size: 14, color: "#4A5568", cls: "mr-2" })}
+          <input name="name" value="${esc(f.name)}" placeholder="e.g. Kelly Wanjiru" class="outline-none text-sm w-full text-[#14213D]" />
+        </div>
+      </label>
+      <label class="text-xs font-medium text-[#4A5568] flex flex-col gap-1.5">Phone number
+        <div class="flex items-center border px-3 py-2.5" style="border-color:#14213D33">
+          ${iconSvg("phone-call", { size: 14, color: "#4A5568", cls: "mr-2" })}
+          <input name="phone" value="${esc(f.phone)}" placeholder="07XX XXX XXX" class="outline-none text-sm w-full text-[#14213D]" />
+        </div>
+      </label>
+      <label class="text-xs font-medium text-[#4A5568] flex flex-col gap-1.5">Delivery location
+        <div class="flex items-center border px-3 py-2.5" style="border-color:#14213D33">
+          ${iconSvg("map-pin", { size: 14, color: "#4A5568", cls: "mr-2" })}
+          <input name="location" value="${esc(f.location)}" placeholder="e.g. Westlands, Nairobi" class="outline-none text-sm w-full text-[#14213D]" />
+        </div>
+      </label>
+      <div id="checkout-error" class="text-xs" style="color:#D64550"></div>
+      <button type="submit" class="mt-2 text-sm font-medium px-5 py-3" style="background:#14213D;color:white">Place order &middot; ${KES(subtotal)}</button>
+      <p class="text-[11px] text-[#4A5568]">This is a demo order form &mdash; no live payment is processed.</p>
+    </form>
+    <div class="sm:col-span-2">
+      <div class="bg-white border p-4" style="border-color:#14213D1A">
+        <div class="text-xs font-semibold text-[#14213D] mb-3">Order summary</div>
+        <div class="flex flex-col gap-2">
+          ${items.map((i) => `<div class="flex justify-between text-xs text-[#4A5568]"><span class="truncate pr-2">${esc(i.product.name)} &times;${i.qty}</span><span class="font-mono shrink-0">${KES(i.product.price * i.qty)}</span></div>`).join("")}
+        </div>
+        <div class="border-t mt-3 pt-3 flex justify-between text-sm font-medium text-[#14213D]" style="border-color:#14213D1A"><span>Total</span><span class="font-mono">${KES(subtotal)}</span></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderConfirmed() {
+  const o = state.lastOrder;
+  if (!o) return "";
+  return `
+  <div class="max-w-md mx-auto px-5 py-24 text-center">
+    ${iconSvg("check-circle-2", { size: 40, color: "#0EA5A0", cls: "mx-auto" })}
+    <h1 class="text-xl font-semibold text-[#14213D] mt-4 font-display">Order placed</h1>
+    <p class="text-sm text-[#4A5568] mt-2">Order <span class="font-mono">#${o.id}</span> for ${KES(o.total)} has been received. We'll contact ${esc(o.customer.name)} on ${esc(o.customer.phone)} to confirm delivery to ${esc(o.customer.location)}.</p>
+    <button data-nav="home" class="mt-6 text-sm font-medium px-5 py-2.5" style="background:#14213D;color:white">
+      <span class="inline-flex items-center gap-2">${iconSvg("home", { size: 14 })} Back to home</span>
+    </button>
+  </div>`;
+}
+
+/* ------------------------------------- admin ------------------------------------ */
+function renderAdmin() {
+  const tab = state.adminTab || "products";
+  return `
+  <div class="max-w-6xl mx-auto px-5 py-8">
+    <div class="flex items-center justify-between flex-wrap gap-3 mb-6">
+      <h1 class="text-xl font-semibold text-[#14213D] flex items-center gap-2 font-display">${iconSvg("shield-check", { size: 20, color: "#0EA5A0" })} Admin dashboard</h1>
+      <div class="flex gap-1 border" style="border-color:#14213D33">
+        <button data-admintab="products" class="px-4 py-2 text-xs font-medium flex items-center gap-1.5 ${tab === "products" ? "text-white" : "text-[#14213D]"}" style="background:${tab === "products" ? "#14213D" : "white"}">${iconSvg("package", { size: 14 })} Products</button>
+        <button data-admintab="orders" class="px-4 py-2 text-xs font-medium flex items-center gap-1.5 ${tab === "orders" ? "text-white" : "text-[#14213D]"}" style="background:${tab === "orders" ? "#14213D" : "white"}">${iconSvg("clipboard-list", { size: 14 })} Orders (${state.orders.length})</button>
+      </div>
+    </div>
+    ${tab === "products" ? renderAdminProducts() : renderAdminOrders()}
+  </div>`;
+}
+
+function renderAdminProducts() {
+  const f = state.addForm;
+  return `
+  <div class="flex justify-end mb-4">
+    <button id="toggle-add" class="text-xs font-medium px-4 py-2 flex items-center gap-1.5" style="background:#0EA5A0;color:#0A2C2A">${iconSvg("plus", { size: 14 })} ${state.showAdd ? "Close" : "Add new product"}</button>
+  </div>
+  ${state.showAdd ? `
+  <form id="add-product-form" class="bg-white border p-5 mb-6 grid sm:grid-cols-2 gap-4" style="border-color:#14213D1A">
+    <label class="text-xs font-medium text-[#4A5568] flex flex-col gap-1.5">Product name
+      <input name="name" required value="${esc(f.name)}" class="border px-3 py-2 text-sm outline-none" style="border-color:#14213D33" />
+    </label>
+    <label class="text-xs font-medium text-[#4A5568] flex flex-col gap-1.5">SKU (optional)
+      <input name="sku" value="${esc(f.sku)}" class="border px-3 py-2 text-sm outline-none" style="border-color:#14213D33" />
+    </label>
+    <label class="text-xs font-medium text-[#4A5568] flex flex-col gap-1.5">Category
+      <select name="category" class="border px-3 py-2 text-sm outline-none bg-white" style="border-color:#14213D33">
+        ${CATEGORIES.map((c) => `<option value="${c.id}" ${f.category === c.id ? "selected" : ""}>${c.label}</option>`).join("")}
+      </select>
+    </label>
+    <label class="text-xs font-medium text-[#4A5568] flex flex-col gap-1.5">Price (KES)
+      <input name="price" required type="number" min="0" value="${esc(f.price)}" class="border px-3 py-2 text-sm outline-none font-mono" style="border-color:#14213D33" />
+    </label>
+    <label class="text-xs font-medium text-[#4A5568] flex flex-col gap-1.5">Stock count
+      <input name="stockCount" type="number" min="0" value="${esc(f.stockCount)}" class="border px-3 py-2 text-sm outline-none font-mono" style="border-color:#14213D33" />
+    </label>
+    <label class="text-xs font-medium text-[#4A5568] flex flex-col gap-1.5">Product image
+      <div class="flex items-center gap-3">
+        <input id="add-image-input" type="file" accept="image/*" class="text-xs" />
+        ${f.image ? `<img src="${f.image}" class="w-10 h-10 object-cover border" />` : ""}
+      </div>
+    </label>
+    <label class="text-xs font-medium text-[#4A5568] flex flex-col gap-1.5 sm:col-span-2">Description
+      <textarea name="desc" rows="2" class="border px-3 py-2 text-sm outline-none resize-none" style="border-color:#14213D33">${esc(f.desc)}</textarea>
+    </label>
+    <div class="sm:col-span-2 flex justify-end">
+      <button type="submit" class="text-sm font-medium px-5 py-2.5" style="background:#14213D;color:white">Save product</button>
+    </div>
+  </form>` : ""}
+  <div class="overflow-x-auto border" style="border-color:#14213D1A">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-left text-[11px] uppercase tracking-wide text-[#4A5568] border-b" style="border-color:#14213D1A">
+          <th class="p-3">Product</th><th class="p-3">Category</th><th class="p-3">Price</th><th class="p-3">Stock</th><th class="p-3">Image</th><th class="p-3"></th>
+        </tr>
+      </thead>
+      <tbody>
+        ${state.products.map((p) => {
+          const ed = state.editing[p.id];
+          return `
+          <tr class="border-b last:border-0" style="border-color:#14213D0D">
+            <td class="p-3"><div class="font-medium text-[#14213D]">${esc(p.name)}</div><div class="text-[11px] font-mono text-[#4A5568]">${esc(p.sku)}</div></td>
+            <td class="p-3 text-[#4A5568] capitalize">${p.category}</td>
+            <td class="p-3 font-mono">${ed ? `<input data-edit-price="${p.id}" type="number" value="${ed.price}" class="border px-2 py-1 w-24 text-xs outline-none" style="border-color:#14213D33" />` : KES(p.price)}</td>
+            <td class="p-3">${ed
+              ? `<input data-edit-stock="${p.id}" type="number" value="${ed.stockCount}" class="border px-2 py-1 w-16 text-xs outline-none font-mono" style="border-color:#14213D33" />`
+              : `<div class="flex items-center gap-2">${stockBadge(p.stock)}<span class="text-[11px] text-[#4A5568] font-mono">(${p.stockCount})</span></div>`}</td>
+            <td class="p-3">
+              <label class="flex items-center gap-2 cursor-pointer text-[#4A5568]">
+                ${p.image ? `<img src="${p.image}" class="w-8 h-8 object-cover border" />` : iconSvg("upload", { size: 14 })}
+                <input data-row-image="${p.id}" type="file" accept="image/*" class="hidden" />
+              </label>
+            </td>
+            <td class="p-3 text-right whitespace-nowrap">
+              ${ed
+                ? `<div class="flex gap-2 justify-end"><button data-save-edit="${p.id}" style="color:#0EA5A0">${iconSvg("save", { size: 15 })}</button><button data-cancel-edit="${p.id}" style="color:#4A5568">${iconSvg("x", { size: 15 })}</button></div>`
+                : `<div class="flex gap-3 justify-end"><button data-start-edit="${p.id}" style="color:#14213D">${iconSvg("pencil", { size: 15 })}</button><button data-delete="${p.id}" style="color:#D64550">${iconSvg("trash-2", { size: 15 })}</button></div>`}
+            </td>
+          </tr>`;
+        }).join("")}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+function renderAdminOrders() {
+  if (state.orders.length === 0) {
+    return `<div class="border p-10 text-center text-sm text-[#4A5568]" style="border-color:#14213D1A">No orders yet.</div>`;
+  }
+  return `
+  <div class="overflow-x-auto border" style="border-color:#14213D1A">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-left text-[11px] uppercase tracking-wide text-[#4A5568] border-b" style="border-color:#14213D1A">
+          <th class="p-3">Order</th><th class="p-3">Customer</th><th class="p-3">Location</th><th class="p-3">Items</th><th class="p-3">Total</th><th class="p-3">Placed</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${state.orders.map((o) => `
+          <tr class="border-b last:border-0 align-top" style="border-color:#14213D0D">
+            <td class="p-3 font-mono text-xs">#${o.id}</td>
+            <td class="p-3"><div class="font-medium text-[#14213D]">${esc(o.customer.name)}</div><div class="text-[11px] text-[#4A5568]">${esc(o.customer.phone)}</div></td>
+            <td class="p-3 text-[#4A5568]">${esc(o.customer.location)}</td>
+            <td class="p-3 text-[#4A5568]">${o.items.map((i) => `<div class="text-xs">${esc(i.name)} &times;${i.qty}</div>`).join("")}</td>
+            <td class="p-3 font-mono">${KES(o.total)}</td>
+            <td class="p-3 text-[#4A5568] text-xs">${new Date(o.date).toLocaleString("en-KE")}</td>
+          </tr>`).join("")}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+/* ------------------------------------- footer ----------------------------------- */
+function renderFooter() {
+  return `
+  <footer class="border-t mt-16" style="border-color:#14213D14">
+    <div class="max-w-6xl mx-auto px-5 py-8 text-xs text-[#4A5568] flex flex-wrap justify-between gap-2">
+      <span>SmartStore &middot; Demo storefront, prices in Kenyan Shillings</span>
+      <span>Not a live payment system</span>
+    </div>
+  </footer>`;
+}
+
+/* -------------------------------------- main ------------------------------------ */
+function renderMain() {
+  switch (state.page) {
+    case "home":
+      return `
+        ${renderHero()}
+        ${renderCategoryTilesMobile()}
+        <div class="max-w-6xl mx-auto px-5 pt-20 sm:pt-24 pb-4">
+          <h2 class="text-lg font-semibold text-[#14213D] mb-4 font-display">Popular right now</h2>
+        </div>
+        ${renderCategoryPage(state.products.slice(0, 8), false)}`;
+    case "category":
+      return renderCategoryPage(state.products, true);
+    case "product":
+      return renderProductPage();
+    case "cart":
+      return renderCartPage();
+    case "checkout":
+      return renderCheckoutPage();
+    case "confirmed":
+      return renderConfirmed();
+    case "admin":
+      return renderAdmin();
+    default:
+      return "";
+  }
+}
+
+function render() {
+  const app = document.getElementById("app");
+  app.innerHTML = `
+    ${renderHeader()}
+    <main class="flex-1">${renderMain()}</main>
+    ${renderFooter()}
+  `;
+  if (window.lucide) window.lucide.createIcons();
+  attachListeners();
+  const si = document.getElementById("search-input");
+  if (si) si.focus({ preventScroll: true }).catch?.(() => {});
+}
+
+/* ----------------------------------- actions ------------------------------------ */
+function goTo(page, cat) {
+  state.page = page;
+  if (cat !== undefined) state.category = cat;
+  if (page === "product") state.pdpQty = 1;
+  render();
+  window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+}
+
+function addToCart(id, qty = 1) {
+  const existing = state.cart.find((c) => c.id === id);
+  if (existing) existing.qty += qty;
+  else state.cart.push({ id, qty });
+  persistSoft();
+}
+
+function updateQty(id, qty) {
+  const item = state.cart.find((c) => c.id === id);
+  if (item) item.qty = Math.max(1, qty);
+}
+
+function removeFromCart(id) {
+  state.cart = state.cart.filter((c) => c.id !== id);
+}
+
+function placeOrder(customer) {
+  const items = cartItems();
+  const total = items.reduce((s, i) => s + i.product.price * i.qty, 0);
+  const order = {
+    id: uid().toUpperCase(),
+    customer,
+    items: items.map((i) => ({ id: i.id, name: i.product.name, qty: i.qty, price: i.product.price })),
+    total,
+    date: new Date().toISOString(),
+  };
+  state.orders.unshift(order);
+  state.products = state.products.map((p) => {
+    const item = items.find((i) => i.id === p.id);
+    if (!item) return p;
+    const newCount = Math.max(0, (p.stockCount || 0) - item.qty);
+    return { ...p, stockCount: newCount, stock: newCount <= 0 ? "out" : newCount <= 3 ? "low" : "in" };
+  });
+  state.cart = [];
+  state.lastOrder = order;
+  saveState("smartstore-products", state.products);
+  saveState("smartstore-orders", state.orders);
+  goTo("confirmed");
+}
+
+function fileToDataUrl(file, cb) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => cb(reader.result);
+  reader.readAsDataURL(file);
+}
+
+function persistSoft() {
+  saveState("smartstore-products", state.products);
+  saveState("smartstore-orders", state.orders);
+}
+
+/* --------------------------------- event wiring --------------------------------- */
+function attachListeners() {
+  document.querySelectorAll("[data-nav]").forEach((el) => {
+    el.addEventListener("click", () => goTo(el.dataset.nav, el.dataset.cat));
+  });
+  document.querySelectorAll("[data-catfilter]").forEach((el) => {
+    el.addEventListener("click", () => { state.category = el.dataset.catfilter; render(); });
+  });
+  document.querySelectorAll("[data-open]").forEach((el) => {
+    el.addEventListener("click", () => { state.selectedId = el.dataset.open; goTo("product"); });
+  });
+  document.querySelectorAll("[data-add]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const qty = Number(el.dataset.qty) || 1;
+      addToCart(el.dataset.add, qty);
+      render();
+    });
+  });
+
+  const searchInput = document.getElementById("search-input");
+  if (searchInput) {
+    searchInput.addEventListener("input", (e) => {
+      state.query = e.target.value;
+      if (state.query && state.page !== "category") { state.page = "category"; state.category = "all"; }
+      render();
+    });
+  }
+
+  const mobileBtn = document.getElementById("mobile-menu-btn");
+  if (mobileBtn) mobileBtn.addEventListener("click", () => {
+    document.getElementById("mobile-menu").classList.toggle("hidden");
+    document.getElementById("mobile-menu").classList.toggle("flex");
+  });
+
+  // product page qty stepper
+  const pdpMinus = document.getElementById("pdp-minus");
+  const pdpPlus = document.getElementById("pdp-plus");
+  if (pdpMinus) pdpMinus.addEventListener("click", () => { state.pdpQty = Math.max(1, (state.pdpQty || 1) - 1); render(); });
+  if (pdpPlus) pdpPlus.addEventListener("click", () => {
+    const p = state.products.find((x) => x.id === state.selectedId);
+    const max = p && p.stockCount > 0 ? p.stockCount : 1;
+    state.pdpQty = Math.min(max, (state.pdpQty || 1) + 1);
+    render();
+  });
+
+  // cart
+  document.querySelectorAll("[data-qty-minus]").forEach((el) => el.addEventListener("click", () => {
+    const item = state.cart.find((c) => c.id === el.dataset.qtyMinus);
+    if (item) updateQty(item.id, item.qty - 1);
+    render();
+  }));
+  document.querySelectorAll("[data-qty-plus]").forEach((el) => el.addEventListener("click", () => {
+    const item = state.cart.find((c) => c.id === el.dataset.qtyPlus);
+    const product = state.products.find((p) => p.id === el.dataset.qtyPlus);
+    if (item) updateQty(item.id, Math.min(product?.stockCount || 99, item.qty + 1));
+    render();
+  }));
+  document.querySelectorAll("[data-remove]").forEach((el) => el.addEventListener("click", () => { removeFromCart(el.dataset.remove); render(); }));
+
+  // checkout
+  const checkoutForm = document.getElementById("checkout-form");
+  if (checkoutForm) checkoutForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fd = new FormData(checkoutForm);
+    const customer = { name: fd.get("name")?.trim() || "", phone: fd.get("phone")?.trim() || "", location: fd.get("location")?.trim() || "" };
+    state.checkoutForm = customer;
+    if (!customer.name || !customer.phone || !customer.location) {
+      document.getElementById("checkout-error").textContent = "Please fill in all fields.";
+      return;
+    }
+    placeOrder(customer);
+  });
+
+  // admin tabs
+  document.querySelectorAll("[data-admintab]").forEach((el) => el.addEventListener("click", () => { state.adminTab = el.dataset.admintab; render(); }));
+
+  // admin: toggle add form
+  const toggleAdd = document.getElementById("toggle-add");
+  if (toggleAdd) toggleAdd.addEventListener("click", () => { state.showAdd = !state.showAdd; render(); });
+
+  // admin: add product form
+  const addForm = document.getElementById("add-product-form");
+  if (addForm) {
+    addForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fd = new FormData(addForm);
+      const name = fd.get("name")?.trim();
+      const price = Number(fd.get("price"));
+      if (!name || !price) return;
+      const stockCount = Number(fd.get("stockCount")) || 0;
+      const newProduct = {
+        id: uid(),
+        sku: fd.get("sku")?.trim() || `SKU-${uid().toUpperCase()}`,
+        name,
+        category: fd.get("category"),
+        price,
+        stockCount,
+        stock: stockCount <= 0 ? "out" : stockCount <= 3 ? "low" : "in",
+        image: state.addForm.image,
+        desc: fd.get("desc")?.trim() || "No description provided.",
+      };
+      state.products.unshift(newProduct);
+      state.addForm = { name: "", sku: "", category: "laptops", price: "", stockCount: "", desc: "", image: null };
+      state.showAdd = false;
+      persistSoft();
+      render();
+    });
+    const imgInput = document.getElementById("add-image-input");
+    if (imgInput) imgInput.addEventListener("change", (e) => {
+      fileToDataUrl(e.target.files[0], (dataUrl) => { state.addForm.image = dataUrl; render(); });
+    });
+    // keep form field values live without losing focus badly (best effort)
+    addForm.querySelectorAll("input[name], select[name], textarea[name]").forEach((el) => {
+      el.addEventListener("input", () => { state.addForm[el.name] = el.value; });
+    });
+  }
+
+  // admin: row image upload
+  document.querySelectorAll("[data-row-image]").forEach((el) => el.addEventListener("change", (e) => {
+    const id = el.dataset.rowImage;
+    fileToDataUrl(e.target.files[0], (dataUrl) => {
+      state.products = state.products.map((p) => p.id === id ? { ...p, image: dataUrl } : p);
+      persistSoft();
+      render();
+    });
+  }));
+
+  // admin: inline edit
+  document.querySelectorAll("[data-start-edit]").forEach((el) => el.addEventListener("click", () => {
+    const p = state.products.find((x) => x.id === el.dataset.startEdit);
+    state.editing[p.id] = { price: p.price, stockCount: p.stockCount };
+    render();
+  }));
+  document.querySelectorAll("[data-cancel-edit]").forEach((el) => el.addEventListener("click", () => { delete state.editing[el.dataset.cancelEdit]; render(); }));
+  document.querySelectorAll("[data-edit-price]").forEach((el) => el.addEventListener("input", (e) => { state.editing[el.dataset.editPrice].price = e.target.value; }));
+  document.querySelectorAll("[data-edit-stock]").forEach((el) => el.addEventListener("input", (e) => { state.editing[el.dataset.editStock].stockCount = e.target.value; }));
+  document.querySelectorAll("[data-save-edit]").forEach((el) => el.addEventListener("click", () => {
+    const id = el.dataset.saveEdit;
+    const vals = state.editing[id];
+    state.products = state.products.map((p) => {
+      if (p.id !== id) return p;
+      const stockCount = Math.max(0, Number(vals.stockCount));
+      return { ...p, price: Number(vals.price) || p.price, stockCount, stock: stockCount <= 0 ? "out" : stockCount <= 3 ? "low" : "in" };
+    });
+    delete state.editing[id];
+    persistSoft();
+    render();
+  }));
+  document.querySelectorAll("[data-delete]").forEach((el) => el.addEventListener("click", () => {
+    state.products = state.products.filter((p) => p.id !== el.dataset.delete);
+    persistSoft();
+    render();
+  }));
+}
+
+/* ------------------------------------- boot -------------------------------------- */
+(async function boot() {
+  const savedProducts = await loadState("smartstore-products", null);
+  const savedOrders = await loadState("smartstore-orders", null);
+  if (savedProducts) state.products = savedProducts;
+  if (savedOrders) state.orders = savedOrders;
+  render();
+})();
+</script>
+</body>
+</html>
